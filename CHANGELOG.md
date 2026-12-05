@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Note: `replaceFileTags` is removed, `getFile` no longer returns file content by default, and
+`getAppData` takes request metadata as its 5th argument. See **Removed** and **Changed** before
+upgrading.
+
+### Added
+- File tags: `addFileTags`, `deleteFileTags`, `renameFileTag`
+- Token tags: `addTokenTags`, `deleteTokenTags`, `renameTokenTag`, and `bulkListTokensByTag`.
+  `createToken` and `createTokensBulk` already accept `tags` in their options.
+- `downloadFile` returns the decrypted file content (FileDownload)
+- `getFile` can select a file by `tag`
+- `getAppData` takes an optional `$version`, before `$requestMetadata`
+
+### Changed
+- `getFile` returns metadata only. Pass `'full' => true` to get the content base64-encoded
+  in `filedata`, or use `downloadFile`. The `raw` option is removed.
+- `getAppData($mode, $identity, $appname, $version = null, $requestMetadata = null)`: request
+  metadata moved from the 4th to the 5th argument
+
+### Removed
+- `replaceFileTags`: the server no longer offers FileReplaceTags
+
+### Fixed
+- `rawRequest` did not send `X-Bunker-Tenant`, so it failed for tenants other than the default
+
 ## [1.1.1] - 2026-08-11
 
 Supersedes 1.1.0, which was tagged and withdrawn before it saw general use. Everything
