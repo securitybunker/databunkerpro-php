@@ -67,6 +67,9 @@ class DatabunkerproApi {
         if ($this->xBunkerToken) {
             $headers[] = 'X-Bunker-Token: ' . $this->xBunkerToken;
         }
+        if ($this->xBunkerTenant) {
+            $headers[] = 'X-Bunker-Tenant: ' . $this->xBunkerTenant;
+        }
         $url = $this->baseURL . '/v2/' . $endpoint;
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -241,8 +244,13 @@ class DatabunkerproApi {
         return $this->makeRequest('AppdataCreate', ['mode' => $mode, 'identity' => $identity, 'appname' => $appname, 'appdata' => $appdata], $requestMetadata);
     }
 
-    public function getAppData($mode, $identity, $appname, $requestMetadata = null) {
-        return $this->makeRequest('AppdataGet', ['mode' => $mode, 'identity' => $identity, 'appname' => $appname], $requestMetadata);
+    // $version: return the app data as it was at that version; null for the current one
+    public function getAppData($mode, $identity, $appname, $version = null, $requestMetadata = null) {
+        $data = ['mode' => $mode, 'identity' => $identity, 'appname' => $appname];
+        if ($version !== null) {
+            $data['version'] = $version;
+        }
+        return $this->makeRequest('AppdataGet', $data, $requestMetadata);
     }
 
     public function updateAppData($mode, $identity, $appname, $appdata, $requestMetadata = null) {
@@ -280,14 +288,24 @@ class DatabunkerproApi {
         return $this->makeRequest('FileCreate', $data, $requestMetadata);
     }
 
+    // Select by fileuuid, filename or tag; metadata only unless 'full' => true adds base64 filedata
     public function getFile($mode, $identity, $options = [], $requestMetadata = null) {
         $data = ['mode' => $mode, 'identity' => $identity];
-        foreach (['fileuuid', 'filename', 'raw'] as $key) {
+        foreach (['fileuuid', 'filename', 'tag'] as $key) {
             if (isset($options[$key])) {
                 $data[$key] = $options[$key];
             }
         }
+        if (!empty($options['full'])) {
+            $data['full'] = true;
+        }
         return $this->makeRequest('FileGet', $data, $requestMetadata);
+    }
+
+    // Returns the decrypted file content as a string of bytes
+    public function downloadFile($mode, $identity, $fileuuid, $requestMetadata = null) {
+        $data = ['mode' => $mode, 'identity' => $identity, 'fileuuid' => $fileuuid];
+        return $this->rawRequest('FileDownload', $data, $requestMetadata);
     }
 
     public function listUserFiles($mode, $identity, $tag = null, $requestMetadata = null) {
@@ -298,9 +316,19 @@ class DatabunkerproApi {
         return $this->makeRequest('FileListUserFiles', $data, $requestMetadata);
     }
 
-    public function replaceFileTags($mode, $identity, $fileuuid, $tags, $requestMetadata = null) {
+    public function addFileTags($mode, $identity, $fileuuid, $tags, $requestMetadata = null) {
         $data = ['mode' => $mode, 'identity' => $identity, 'fileuuid' => $fileuuid, 'tags' => $tags];
-        return $this->makeRequest('FileReplaceTags', $data, $requestMetadata);
+        return $this->makeRequest('FileAddTags', $data, $requestMetadata);
+    }
+
+    public function deleteFileTags($mode, $identity, $fileuuid, $tags, $requestMetadata = null) {
+        $data = ['mode' => $mode, 'identity' => $identity, 'fileuuid' => $fileuuid, 'tags' => $tags];
+        return $this->makeRequest('FileDeleteTags', $data, $requestMetadata);
+    }
+
+    public function renameFileTag($mode, $identity, $fileuuid, $tag, $newtag, $requestMetadata = null) {
+        $data = ['mode' => $mode, 'identity' => $identity, 'fileuuid' => $fileuuid, 'tag' => $tag, 'newtag' => $newtag];
+        return $this->makeRequest('FileRenameTag', $data, $requestMetadata);
     }
 
     public function deleteFile($mode, $identity, $fileuuid, $requestMetadata = null) {
@@ -490,6 +518,18 @@ class DatabunkerproApi {
         return $this->makeRequest('TokenDelete', $data, $requestMetadata);
     }
 
+    public function addTokenTags($token, $tags, $requestMetadata = null) {
+        return $this->makeRequest('TokenAddTags', ['token' => $token, 'tags' => $tags], $requestMetadata);
+    }
+
+    public function deleteTokenTags($token, $tags, $requestMetadata = null) {
+        return $this->makeRequest('TokenDeleteTags', ['token' => $token, 'tags' => $tags], $requestMetadata);
+    }
+
+    public function renameTokenTag($token, $tag, $newtag, $requestMetadata = null) {
+        return $this->makeRequest('TokenRenameTag', ['token' => $token, 'tag' => $tag, 'newtag' => $newtag], $requestMetadata);
+    }
+
     // Audit Management
     public function listUserAuditEvents($mode, $identity, $offset = 0, $limit = 10, $requestMetadata = null) {
         $data = ['mode' => $mode, 'identity' => $identity, 'offset' => $offset, 'limit' => $limit];
@@ -618,6 +658,12 @@ class DatabunkerproApi {
     public function bulkListTokens($unlockuuid, $tokens, $requestMetadata = null) {
         $data = ['unlockuuid' => $unlockuuid, 'tokens' => $tokens];
         return $this->makeRequest('BulkListTokens', $data, $requestMetadata);
+    }
+
+    // A single tag only; results are under 'rows'
+    public function bulkListTokensByTag($unlockuuid, $tag, $offset = 0, $limit = 10, $requestMetadata = null) {
+        $data = ['unlockuuid' => $unlockuuid, 'tag' => $tag, 'offset' => $offset, 'limit' => $limit];
+        return $this->makeRequest('BulkListTokensByTag', $data, $requestMetadata);
     }
 
     public function bulkDeleteTokens($unlockuuid, $tokens, $requestMetadata = null) {

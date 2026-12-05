@@ -78,9 +78,9 @@ echo "File uuid: " . $file['fileuuid'] . " | tags: " . implode(',', $file['tags'
 $listing = $api->listUserFiles('email', 'john@phptest.com', 'kyc');
 echo "Files tagged kyc: " . implode(',', array_column($listing['files'], 'filename')) . "\n";
 
-// Fetch the file back. Content returns base64-encoded in filedata.
-$fetched = $api->getFile('email', 'john@phptest.com', ['fileuuid' => $file['fileuuid']]);
-echo "Decrypted: " . base64_decode($fetched['filedata']) . "\n";
+// Download the decrypted file content.
+$bytes = $api->downloadFile('email', 'john@phptest.com', $file['fileuuid']);
+echo "Decrypted: " . $bytes . "\n";
 
 // Delete user record.
 $api->deleteUser('email', 'john@phptest.com');
@@ -155,11 +155,17 @@ $api->createFile('email', 'user@example.com', 'passport.pdf', base64_encode($byt
 // List that user's files, optionally filtered by tag
 $files = $api->listUserFiles('email', 'user@example.com', 'identity-docs');
 
-// Fetch one back by name or uuid
+// Get a file's metadata by uuid, name or tag (the newest match); 'full' adds base64 filedata
 $file = $api->getFile('email', 'user@example.com', ['filename' => 'passport.pdf']);
+$withContent = $api->getFile('email', 'user@example.com', ['tag' => 'identity-docs', 'full' => true]);
 
-// Replace the complete tag set on a file
-$api->replaceFileTags('email', 'user@example.com', $file['fileuuid'], ['archived']);
+// Download the decrypted content
+$bytes = $api->downloadFile('email', 'user@example.com', $file['fileuuid']);
+
+// Add, remove and rename tags
+$api->addFileTags('email', 'user@example.com', $file['fileuuid'], ['verified']);
+$api->deleteFileTags('email', 'user@example.com', $file['fileuuid'], ['identity-docs']);
+$api->renameFileTag('email', 'user@example.com', $file['fileuuid'], 'verified', 'approved');
 
 $api->deleteFile('email', 'user@example.com', $file['fileuuid']);
 ```
@@ -169,6 +175,18 @@ Files can also be listed by tag across every user in the tenant, which needs a b
 ```php
 $unlock = $api->bulkListUnlock();
 $tagged = $api->bulkListFilesByTag($unlock['unlockuuid'], 'identity-docs', 0, 100);
+```
+
+Tokens can carry tags too:
+
+```php
+$token = $api->createToken('string', 'employee-4412', ['tags' => ['hr']]);
+$api->addTokenTags($token['tokenuuid'], ['payroll']);
+$api->deleteTokenTags($token['tokenuuid'], ['hr']);
+$api->renameTokenTag($token['tokenuuid'], 'payroll', 'salary');
+
+// List the tokens carrying a tag, with their values (results under 'rows')
+$byTag = $api->bulkListTokensByTag($unlock['unlockuuid'], 'salary');
 ```
 
 ### TLS certificate verification

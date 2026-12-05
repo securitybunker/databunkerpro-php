@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `addFileTags`, `deleteFileTags`, `renameFileTag`
+- `addTokenTags`, `deleteTokenTags`, `renameTokenTag`, `bulkListTokensByTag`
+- `downloadFile`; `getFile` by `tag`; `getAppData` `$version`
+
+### Changed
+- `getFile` returns metadata only; pass `'full' => true` for content. `raw` is removed.
+- `getAppData`: `$requestMetadata` moved to the 5th argument, after `$version`
+
+### Removed
+- `replaceFileTags`
+
+### Fixed
+- `rawRequest` now sends `X-Bunker-Tenant`
+
 ## [1.1.1] - 2026-08-11
 
 Supersedes 1.1.0, which was tagged and withdrawn before it saw general use. Everything
